@@ -45,6 +45,7 @@ test('examples inside code are left alone', () => {
     '```md', '<!-- shot url=a.html -->', '![A](a.png)', '```',
     '````', '```', '![A](a.png "shot: url=a.html")', '````',
     'Write `![A](a.png "shot: url=a.html")` like that.',
+    '',
     '    <!-- shot url=a.html -->',
   ].join('\n');
   assert.deepEqual(findShots(markdown), []);

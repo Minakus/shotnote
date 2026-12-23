@@ -1,39 +1,15 @@
 // Author: Minakus
 // Find recipes in Markdown and the image each one belongs to.
+import { maskCode } from './mask.js';
 import { parseOptions } from './options.js';
 
 const TAG_BODY = `(?:"[^"]*"|'[^']*'|[^'">])*`;
 const MD_IMAGE = String.raw`!\[(?:[^\]\\\n]|\\.)*\]\(\s*(?:<[^>\n]*>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)`;
 const IMAGE = new RegExp(
   `<picture\\b${TAG_BODY}>[\\s\\S]*?</picture>|<img\\b${TAG_BODY}>|${MD_IMAGE}`, 'gi');
-const COMMENT = /^ {0,3}<!--[ \t]*shot(?=\s)([\s\S]*?)-->/gm;
+const COMMENT = /^[ \t]*<!--[ \t]*shot(?=\s)([\s\S]*?)-->/gm; // code is already blanked
 // Only blank space and wrappers such as <p align="center"> or a link may sit between.
 const BETWEEN = /^(?:\s|<(?:p|div|a|h[1-6])\b[^>]*>|\[)*$/i;
-
-// Blank out code so that examples in a README are never executed. Keeps offsets.
-export function maskCode(markdown) {
-  const blank = (text) => text.replace(/[^\r\n]/g, ' ');
-  let fence = null;
-  // Windows editors may start a file with a byte order mark.
-  const source = markdown.replace(/^\uFEFF/, ' ').split(/(?<=\n)/);
-  const closes = (from, open) => source.slice(from)
-    .some((line) => new RegExp(`^\\s*${open}${open[0]}*\\s*$`).test(line.trimEnd()));
-  const lines = source.map((line, i) => {
-    let mark = /^\s*(`{3,}|~{3,})(.*)/.exec(line);
-    // Four or more spaces: a fence in a list, or plain text in a code block. Require an end.
-    if (!fence && mark && /^ {4}/.test(line) && !closes(i + 1, mark[1])) mark = null;
-    if (fence) {
-      if (mark && mark[1].startsWith(fence) && !mark[2].trim()) fence = null;
-      return blank(line);
-    }
-    if (mark) {
-      fence = mark[1];
-      return blank(line);
-    }
-    return /^ {0,3}<!--/.test(line) ? line : line.replace(/(`+)(?!`).*?[^`]\1(?!`)/g, blank);
-  });
-  return lines.join('').replace(/<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi, blank);
-}
 
 export const decodeEntities = (text) =>
   text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<')
@@ -76,8 +52,29 @@ function readImage(text, start) {
   };
 }
 
+// Something that was meant as a recipe but is not used must never pass in silence.
+const LOST = [
+  [/<!--\s*shot(?=[\s:]|-->)/gi, 'write the recipe as <!-- shot key=value --> on its own line, above the image'],
+  [/\sdata-shot\s*=/gi, 'data-shot works on <img> and <picture> only'],
+  [/(?:\]\(|\]:)[^\n]*?["'(]shot:(?=[^\n]*\b(?:url|term)=)/g, 'cannot read this image; use ![alt](file.png "shot: ...")'],
+];
+
+function findLost(masked, images, shots, lineOf) {
+  const used = shots.map((shot) => [shot.image.start, shot.image.end]);
+  const comments = [...masked.matchAll(COMMENT)].map((m) => m.index + m[0].indexOf('<!--'));
+  for (const [pattern, message] of LOST) {
+    for (const match of masked.matchAll(pattern)) {
+      const at = match.index + match[0].length - 1;
+      if (comments.includes(match.index) || used.some(([a, b]) => at >= a && at < b)) continue;
+      throw new Error(`line ${lineOf(match.index)}: ${message}`);
+    }
+  }
+}
+
 export function findShots(markdown) {
-  const masked = maskCode(markdown);
+  // \![..](..) is text, not an image.
+  const masked = maskCode(markdown)
+    .replace(/(?<!\\)(?:\\\\)*\\!\[[^\n]*?\)/g, (text) => ' '.repeat(text.length));
   const images = [...masked.matchAll(IMAGE)]
     .map((m) => readImage(markdown.slice(m.index, m.index + m[0].length), m.index));
   const lineOf = (index) => markdown.slice(0, index).split('\n').length;
@@ -105,7 +102,10 @@ export function findShots(markdown) {
     add(recipe.replace(/\s+/g, ' '), image, comment.index, true);
   }
   for (const image of images) {
-    if (image.recipe !== null && !claimed.has(image)) add(image.recipe, image, image.start, false);
+    if (image.recipe === null) continue;
+    if (claimed.has(image)) throw new Error(`line ${lineOf(image.start)}: two recipes for one image; keep one`);
+    add(image.recipe, image, image.start, false);
   }
+  findLost(masked, images, shots, lineOf);
   return shots.sort((a, b) => a.line - b.line);
 }

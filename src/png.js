@@ -3,7 +3,7 @@
 import { inflateSync } from 'node:zlib';
 
 const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
-const MAX_AREA = 100e6;
+export const MAX_AREA = 100e6; // larger pictures could never be checked
 
 export function decodePng(buffer) {
   if (buffer.length < 8 || buffer.toString('latin1', 1, 4) !== 'PNG') throw new Error('not a PNG file');

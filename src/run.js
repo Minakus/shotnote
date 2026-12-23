@@ -1,23 +1,50 @@
 // Author: Minakus
 // Take (or check) every shot of one Markdown file.
-import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync, realpathSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
 import { capture } from './capture.js';
 import { compare } from './compare.js';
-import { insideRoot, outputPath, projectRoot } from './paths.js';
+import { decode, replaceFile } from './files.js';
+import { insideRoot, outputPath, projectRoot, refuseDotFiles } from './paths.js';
 import { findShots } from './parse.js';
 import { darkName, picture, splice } from './rewrite.js';
 import { serve } from './server.js';
-import { readText, terminalPage } from './terminal.js';
+import { terminalPage } from './terminal.js';
 
 export async function loadShots(file, only) {
-  const markdown = await readFile(file, 'utf8');
-  const shots = findShots(markdown);
-  const wanted = only
-    ? shots.filter((shot) => shot.image.light.includes(only.replace(/\\/g, '/')))
-    : shots;
-  return { file, markdown, shots: wanted };
+  const bytes = await readFile(file);
+  const markdown = decode(bytes);
+  const all = findShots(markdown);
+  const shots = only
+    ? all.filter((shot) => shot.image.light.includes(only.replace(/\\/g, '/')))
+    : all;
+  return { file, bytes, markdown, all, shots };
+}
+
+// Two recipes writing one picture would undo each other for ever. Returns the complaints.
+export function duplicates(loaded) {
+  const seen = new Map();
+  const found = [];
+  for (const { file, all } of loaded) {
+    const root = projectRoot(file);
+    for (const shot of all) {
+      let targets;
+      try {
+        targets = outputs(shot, file, root);
+      } catch {
+        continue; // reported when the shot runs
+      }
+      const where = `${relative(process.cwd(), file) || file}:${shot.line}`;
+      for (const { name, path } of targets) {
+        const real = existsSync(path) ? realpathSync.native(path) : path;
+        const key = process.platform === 'linux' ? real : real.toLowerCase();
+        if (seen.has(key)) found.push([name, `two recipes write this picture: ${seen.get(key)} and ${where}`]);
+        else seen.set(key, where);
+      }
+    }
+  }
+  return found;
 }
 
 // The pictures one shot produces: [{ scheme, path, name }]
@@ -31,8 +58,12 @@ export function outputs(shot, file, root = projectRoot(file)) {
 }
 
 async function takeShot(shot, targets, { file, root, server, cdp, timeout }) {
-  const text = shot.term
-    && readText(await readFile(insideRoot(root, dirname(file), shot.term)));
+  let text;
+  if (shot.term) {
+    const path = insideRoot(root, dirname(file), shot.term);
+    refuseDotFiles(root, path);
+    text = decode(await readFile(path), { utf16: true });
+  }
   const url = shot.url && server.urlFor(dirname(file), shot.url);
   const taken = [];
   for (const target of targets) {
@@ -45,7 +76,7 @@ async function takeShot(shot, targets, { file, root, server, cdp, timeout }) {
   return taken;
 }
 
-export async function runFile({ file, markdown, shots }, { cdp, check, timeout, tolerance, threshold, report }) {
+export async function runFile({ file, bytes, markdown, shots }, { cdp, check, timeout, tolerance, threshold, report }) {
   const root = projectRoot(file);
   const server = await serve(root);
   const edits = [];
@@ -82,7 +113,12 @@ export async function runFile({ file, markdown, shots }, { cdp, check, timeout, 
     server.close();
   }
   if (edits.length) {
-    await writeFile(file, splice(markdown, edits));
-    report('wrote', relative(process.cwd(), file) || file, 'added light/dark <picture>');
+    const name = relative(process.cwd(), file) || file;
+    try {
+      await replaceFile(file, bytes, splice(markdown, edits));
+      report('wrote', name, 'added light/dark <picture>');
+    } catch (error) {
+      report('error', name, error.message);
+    }
   }
 }

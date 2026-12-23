@@ -1,8 +1,9 @@
 // Author: Minakus
 import { readFileSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { findBrowser, launch } from './browser.js';
-import { loadShots, outputs, runFile } from './run.js';
+import { duplicates, loadShots, outputs, runFile } from './run.js';
 
 const HELP = `shotnote - retake the screenshots in your README
 
@@ -69,11 +70,12 @@ export async function main(argv) {
 
   const files = positionals.length ? positionals : ['README.md'];
   const loaded = [];
-  for (const file of files) {
+  for (const file of new Set(files.map((name) => resolve(name)))) {
     try {
-      loaded.push(await loadShots(file, values.only));
+      loaded.push(await loadShots(relative(process.cwd(), file) || file, values.only));
     } catch (error) {
-      report('error', file, error.code === 'ENOENT' ? 'file not found' : error.message);
+      const name = relative(process.cwd(), file) || file;
+      report('error', name, error.code === 'ENOENT' ? 'file not found' : error.message);
     }
   }
   const total = loaded.reduce((sum, item) => sum + item.shots.length, 0);
@@ -83,6 +85,13 @@ export async function main(argv) {
       + (values.only ? ` matching "${values.only}"` : '') + ' (see --help)');
     return 2;
   }
+
+  const clashes = duplicates(loaded);
+  if (clashes.length) {
+    for (const [name, message] of clashes) report('error', name, message);
+    return 2; // before any picture is touched
+  }
+  for (const { file, all } of loaded) if (!all.length) console.log(`note: no shot recipes in ${file}`);
 
   if (values['dry-run']) {
     for (const { file, shots } of loaded) {

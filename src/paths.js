@@ -35,6 +35,15 @@ export function insideRoot(root, base, path) {
   return target;
 }
 
+// .env, .git and friends never go into a picture. Judged by the name as written and on disk,
+// so links and Windows short names do not get around it.
+export function refuseDotFiles(root, path) {
+  const names = [relative(root, path), relative(realpathSync.native(root), realpathSync.native(path))];
+  if (names.some((name) => name.split(sep).some((part) => part.startsWith('.')))) {
+    throw new Error('dot files and dot folders are never read into a picture');
+  }
+}
+
 export function outputPath(root, base, path) {
   if (!/\.png$/i.test(path)) throw new Error(`the image must be a local .png file, got "${path}"`);
   return insideRoot(root, base, path);

@@ -9,12 +9,6 @@ const THEMES = {
 };
 const MAX_LINES = 500;
 
-export function readText(buffer) {
-  // PowerShell 5 writes UTF-16 when you redirect output with ">".
-  if (buffer[0] === 0xff && buffer[1] === 0xfe) return buffer.toString('utf16le', 2);
-  return buffer.toString('utf8').replace(/^\uFEFF/, '');
-}
-
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function color(codes, theme) {

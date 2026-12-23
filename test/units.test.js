@@ -10,7 +10,8 @@ import { compare } from '../src/compare.js';
 import { insideRoot, outputPath, projectRoot } from '../src/paths.js';
 import { serve } from '../src/server.js';
 import { decodePng } from '../src/png.js';
-import { ansiToHtml, readText } from '../src/terminal.js';
+import { ansiToHtml } from '../src/terminal.js';
+import { decode } from '../src/files.js';
 
 const temp = mkdtempSync(join(tmpdir(), 'shotnote test '));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -110,7 +111,7 @@ test('terminal: colours, escaping, progress bars, UTF-16', () => {
   assert.match(html, /<span style="color:#6fd195">ok<\/span> &lt;b&gt;\n100%$/);
   assert.match(ansiToHtml('\x1b[38;5;196;1mx'), /color:rgb\(255,0,0\);font-weight:700/);
   assert.match(ansiToHtml('\x1b[48;2;1;2;3mx'), /background:rgb\(1,2,3\)/);
-  assert.equal(readText(Buffer.from('\ufeffçay', 'utf16le')), 'çay');
-  assert.equal(readText(Buffer.from('\ufeffçay', 'utf8')), 'çay');
+  assert.equal(decode(Buffer.from('\ufeffçay', 'utf16le'), { utf16: true }), 'çay');
+  assert.equal(decode(Buffer.from('\ufeffçay', 'utf8'), { utf16: true }), 'çay');
   assert.throws(() => ansiToHtml('a\n'.repeat(600) + 'b'), /limit is 500/);
 });

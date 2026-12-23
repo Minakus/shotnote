@@ -1,11 +1,10 @@
 // Author: Minakus
 // Local pages are served from the project folder on a random loopback port. Opening them as
 // file:// would let a page read any file on the machine and put it into a screenshot.
-import { realpathSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { extname, join, relative, sep } from 'node:path';
-import { insideRoot } from './paths.js';
+import { extname, join, relative } from 'node:path';
+import { insideRoot, refuseDotFiles } from './paths.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -16,10 +15,6 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-// Judged by the real name on disk, so links and Windows short names cannot reach a dot file.
-const hidden = (root, file) => relative(realpathSync.native(root), realpathSync.native(file))
-  .split(sep).some((part) => part.startsWith('.'));
-
 export async function serve(root) {
   const server = createServer(async (request, response) => {
     try {
@@ -28,8 +23,7 @@ export async function serve(root) {
       const path = decodeURIComponent(new URL(request.url, 'http://x').pathname).slice(1);
       let file = insideRoot(root, root, path || '.');
       if ((await stat(file)).isDirectory()) file = insideRoot(root, root, join(path, 'index.html'));
-      // Dot files (.env, .git) are never part of a page.
-      if (hidden(root, file)) throw new Error('hidden');
+      refuseDotFiles(root, file);
       const body = await readFile(file);
       response.writeHead(200, { 'content-type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream' });
       response.end(body);

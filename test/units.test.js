@@ -9,6 +9,8 @@ import { candidates, findBrowser } from '../src/browser.js';
 import { compare } from '../src/compare.js';
 import { insideRoot, outputPath, projectRoot } from '../src/paths.js';
 import { serve } from '../src/server.js';
+import { findShots } from '../src/parse.js';
+import { duplicates } from '../src/run.js';
 import { decodePng } from '../src/png.js';
 import { ansiToHtml } from '../src/terminal.js';
 import { decode } from '../src/files.js';
@@ -114,4 +116,14 @@ test('terminal: colours, escaping, progress bars, UTF-16', () => {
   assert.equal(decode(Buffer.from('\ufeffçay', 'utf16le'), { utf16: true }), 'çay');
   assert.equal(decode(Buffer.from('\ufeffçay', 'utf8'), { utf16: true }), 'çay');
   assert.throws(() => ansiToHtml('a\n'.repeat(600) + 'b'), /limit is 500/);
+});
+
+test('duplicates are seen through a link to a folder that has no picture yet', () => {
+  const root = join(temp, 'dup');
+  mkdirSync(join(root, '.git'), { recursive: true });
+  mkdirSync(join(root, 'docs'));
+  symlinkSync(join(root, 'docs'), join(root, 'alias'), 'junction');
+  const file = join(root, 'R.md');
+  const all = findShots('![x](docs/j.png "shot: url=a.html")\n![y](alias/j.png "shot: url=a.html")');
+  assert.equal(duplicates([{ file, all }]).length, 1);
 });

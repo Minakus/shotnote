@@ -4,7 +4,11 @@ import { maskCode } from './mask.js';
 import { parseOptions } from './options.js';
 
 const TAG_BODY = `(?:"[^"]*"|'[^']*'|[^'">])*`;
-const MD_IMAGE = String.raw`!\[(?:[^\]\\\n]|\\.)*\]\(\s*(?:<[^>\n]*>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)`;
+const ALT = String.raw`(?:[^\]\\\n]|\\.|\n(?![ \t]*\r?\n))*`;
+const URL_PART = String.raw`<[^>\n]*>|(?:[^()\s]|\([^()\s]*\))+`;
+const MD_IMAGE = String.raw`!\[${ALT}\]\(\s*(?:${URL_PART})(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)`;
+// The same shape with its parts captured. Alt text may hold brackets that were blanked as code.
+const MD_PARTS = new RegExp(String.raw`^!\[(${ALT})\]\(\s*(${URL_PART})(?:\s+(?:"([^"\n]*)"|'([^'\n]*)'))?`, 'd');
 const IMAGE = new RegExp(
   `<picture\\b${TAG_BODY}>[\\s\\S]*?</picture>|<img\\b${TAG_BODY}>|${MD_IMAGE}`, 'gi');
 const COMMENT = /^[ \t]*<!--[ \t]*shot(?=\s)([\s\S]*?)-->/gm; // code is already blanked
@@ -29,14 +33,15 @@ function filePath(raw) {
   try { return decodeURIComponent(path); } catch { return path; }
 }
 
-function readImage(text, start) {
+function readImage(text, shape, start) {
   const image = { start, end: start + text.length, text, dark: null, recipe: null };
   if (text.startsWith('!')) {
-    const match = /^!\[((?:[^\]\\]|\\.)*)\]\(\s*(<[^>]*>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"([^"]*)"|'([^']*)'))?/.exec(text);
-    const title = match[3] ?? match[4] ?? '';
+    const [, altAt, urlAt, doubleAt, singleAt] = MD_PARTS.exec(shape).indices;
+    const cut = (at) => (at ? text.slice(...at) : '');
+    const title = cut(doubleAt ?? singleAt);
     if (/^shot:/.test(title)) image.recipe = title.slice(5);
     const keep = image.recipe === null && title ? title : undefined;
-    return { ...image, title: keep, alt: match[1].replace(/\\(.)/g, '$1'), light: filePath(match[2]) };
+    return { ...image, title: keep, alt: cut(altAt).replace(/\\(.)/g, '$1'), light: filePath(decodeEntities(cut(urlAt))) };
   }
   const img = tagOf(text, 'img');
   const source = [...text.matchAll(new RegExp(`<source\\b${TAG_BODY}>`, 'gi'))]
@@ -56,7 +61,7 @@ function readImage(text, start) {
 const LOST = [
   [/<!--\s*shot(?=[\s:]|-->)/gi, 'write the recipe as <!-- shot key=value --> on its own line, above the image'],
   [/\sdata-shot\s*=/gi, 'data-shot works on <img> and <picture> only'],
-  [/(?:\]\(|\]:)[^\n]*?["'(]shot:(?=[^\n]*\b(?:url|term)=)/g, 'cannot read this image; use ![alt](file.png "shot: ...")'],
+  [/(?:\]\(|\]:)(?:[^\n]|\n(?![ \t]*\r?\n))*?["'(]shot:(?=[^\n]*\b(?:url|term)=)/g, 'cannot read this image; use ![alt](file.png "shot: ...")'],
 ];
 
 function findLost(masked, images, shots, lineOf) {
@@ -76,7 +81,7 @@ export function findShots(markdown) {
   const masked = maskCode(markdown)
     .replace(/(?<!\\)(?:\\\\)*\\!\[[^\n]*?\)/g, (text) => ' '.repeat(text.length));
   const images = [...masked.matchAll(IMAGE)]
-    .map((m) => readImage(markdown.slice(m.index, m.index + m[0].length), m.index));
+    .map((m) => readImage(markdown.slice(m.index, m.index + m[0].length), m[0], m.index));
   const lineOf = (index) => markdown.slice(0, index).split('\n').length;
   const shots = [];
   const claimed = new Set();

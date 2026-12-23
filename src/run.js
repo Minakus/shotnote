@@ -1,12 +1,12 @@
 // Author: Minakus
 // Take (or check) every shot of one Markdown file.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, relative } from 'node:path';
 import { capture } from './capture.js';
 import { compare } from './compare.js';
 import { decode, replaceFile } from './files.js';
-import { insideRoot, outputPath, projectRoot, refuseDotFiles } from './paths.js';
+import { insideRoot, outputPath, projectRoot, real, refuseDotFiles } from './paths.js';
 import { findShots } from './parse.js';
 import { darkName, picture, splice } from './rewrite.js';
 import { serve } from './server.js';
@@ -37,8 +37,8 @@ export function duplicates(loaded) {
       }
       const where = `${relative(process.cwd(), file) || file}:${shot.line}`;
       for (const { name, path } of targets) {
-        const real = existsSync(path) ? realpathSync.native(path) : path;
-        const key = process.platform === 'linux' ? real : real.toLowerCase();
+        // Through links and junctions, also for a picture that does not exist yet.
+        const key = process.platform === 'linux' ? real(path) : real(path).toLowerCase();
         if (seen.has(key)) found.push([name, `two recipes write this picture: ${seen.get(key)} and ${where}`]);
         else seen.set(key, where);
       }
@@ -74,6 +74,13 @@ async function takeShot(shot, targets, { file, root, server, cdp, timeout }) {
       ...await capture(cdp, { ...shot, selector }, { url, html, scheme: target.scheme, timeout }) });
   }
   return taken;
+}
+
+// Refuse to write a file whose recipes we could not read again the same way.
+function readsBack(before, after) {
+  const names = (shots) => shots.map(({ image, dark }) =>
+    [image.light, dark || image.dark ? image.dark ?? darkName(image.light) : null]);
+  return JSON.stringify(names(findShots(before))) === JSON.stringify(names(findShots(after)));
 }
 
 export async function runFile({ file, bytes, markdown, shots }, { cdp, check, timeout, tolerance, threshold, report }) {
@@ -115,7 +122,12 @@ export async function runFile({ file, bytes, markdown, shots }, { cdp, check, ti
   if (edits.length) {
     const name = relative(process.cwd(), file) || file;
     try {
-      await replaceFile(file, bytes, splice(markdown, edits));
+      const next = splice(markdown, edits);
+      if (!readsBack(markdown, next)) {
+        throw new Error('the rewritten file would not read back the same, so it was left alone; '
+          + 'write the <picture> yourself');
+      }
+      await replaceFile(file, bytes, next);
       report('wrote', name, 'added light/dark <picture>');
     } catch (error) {
       report('error', name, error.message);

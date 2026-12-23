@@ -3,7 +3,8 @@
 
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
   .replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const href = (path) => path.replace(/[%\s"<>#?]/g, encodeURIComponent);
+// A comma would split a srcset, and a bare & could be read as an entity.
+const href = (path) => path.replace(/[%\s"<>#?,&]/g, encodeURIComponent);
 
 const OPENING = /^<picture\b(?:"[^"]*"|'[^']*'|[^'">])*>/i;
 

@@ -68,3 +68,36 @@ test('a recipe that cannot be used is an error with its line', () => {
     assert.throws(() => findShots(`ok\n\n${markdown}`), /line \d+: /, name);
   }
 });
+
+// Cases found by a second reader who tried to break the scanner.
+test('fences end with their own container, and only there', () => {
+  const code = {
+    'quote marker inside a fence': lines('```markdown', '> ```', R, '```'),
+    'list marker inside a fence': lines('```markdown', '- ```', R, '```'),
+    'indented fence inside a fence': lines('```markdown', '- step', '    ```', R, '```'),
+    'new list item opens its own fence': lines('- a', '', '  ```', '- ```', `  ${R}`, '  ```'),
+    'comment mid-line over lines': lines('Old: <!--', R, '-->'),
+    'span over an img line': lines('Example: `', '<img src="c.png" data-shot="url=a.html">', '` end.'),
+    'span over a hash word': lines('Example: `', `#x ${R}`, '` end.'),
+    'span after two backslashes': `path \\\\\`${R}\``,
+    'after a setext heading': lines('Title', '=====', `    ${R}`),
+    'after a comment': lines('<!-- note -->', `    ${R}`),
+    'after a rule': lines('***', `    ${R}`),
+    'after a spaced rule': lines('- - -', '', `    ${R}`),
+  };
+  for (const [name, markdown] of Object.entries(code)) assert.deepEqual(findShots(markdown), [], name);
+  const live = {
+    'list item ends the fence': lines('- ```', '  code', `- ${R}`),
+    'pre in a comment': lines('Text <!-- TODO: use <pre> here -->', '', C, '![a](a.png)'),
+    'escaped pre': lines('The \\<pre> tag.', '', R),
+    'pre in an attribute': lines('<img src="x.png" alt="the <pre> tag">', '', R),
+    'pre in alt text': '![the <pre> tag](a.png "shot: url=a.html")',
+    'code tags in prose': lines('Type the <code> name.', '', R, '', 'Run <code>npm</code>.'),
+    'brackets in code in alt text': lines('![The `a[0]` value](d.png)', '', C, '![a](a.png)'),
+    'tab after a list marker': lines('-\titem', '', `    ${C}`, '    ![a](a.png)'),
+    'backticks inside an html block': lines('<div>', '```', '</div>', '', R),
+    'backtick before a rule': lines('Press `', '***', R, 'and `'),
+    'alt text over two lines': lines('![long', 'alt](a.png', '"shot: url=a.html")'),
+  };
+  for (const [name, markdown] of Object.entries(live)) assert.equal(findShots(markdown).length, 1, name);
+});

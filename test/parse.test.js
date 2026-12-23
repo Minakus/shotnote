@@ -112,3 +112,14 @@ test('adding dark mode keeps existing sources and attributes', () => {
     /<img width="300" src="a\.png" loading="lazy">/);
   assert.match(rewrite('<!-- shot url=a.html dark -->\n![A](a.png "Tides")'), /title="Tides"/);
 });
+
+test('what is written can be read back, odd names included', () => {
+  for (const name of ['v1,2.png', 'a&amp;b.png', "it's (1).png", 'ü #1.png']) {
+    const markdown = `![a](<${name.replace('#', '%23')}> "shot: url=a.html dark")`;
+    const [shot] = findShots(markdown);
+    const [again] = findShots(splice(markdown, [{ ...shot.image, text: picture(shot, 10, markdown) }]));
+    assert.equal(again.image.light, shot.image.light, name);
+    assert.equal(again.image.dark, shot.image.light.replace('.png', '-dark.png'), name);
+  }
+  assert.equal(findShots('![a](a&amp;b.png "shot: url=a.html")')[0].image.light, 'a&b.png');
+});

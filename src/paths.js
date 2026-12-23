@@ -18,7 +18,7 @@ export function isWithin(root, target) {
 }
 
 // Resolve symlinks of the part that already exists.
-function real(path) {
+export function real(path) {
   if (existsSync(path)) return realpathSync(path);
   // Writing through a link whose target does not exist yet would create the file over there.
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${path} is a broken link`);

@@ -1,0 +1,89 @@
+// Author: Minakus
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { deflateSync } from 'node:zlib';
+import { candidates, findBrowser } from '../src/browser.js';
+import { compare } from '../src/compare.js';
+import { insideRoot, outputPath, projectRoot } from '../src/paths.js';
+import { decodePng } from '../src/png.js';
+import { ansiToHtml, readText } from '../src/terminal.js';
+
+const temp = mkdtempSync(join(tmpdir(), 'shotnote test '));
+after(() => rmSync(temp, { recursive: true, force: true }));
+
+// An RGB test image: every row uses filter 0.
+function png(width, height, paint = () => [200, 200, 200]) {
+  const raw = [];
+  for (let y = 0; y < height; y++) {
+    raw.push(0);
+    for (let x = 0; x < width; x++) raw.push(...paint(x, y));
+  }
+  const chunk = (type, data) => {
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(data.length);
+    return Buffer.concat([head, Buffer.from(type), data, Buffer.alloc(4)]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.from(raw))), chunk('IEND', Buffer.alloc(0))]);
+}
+
+test('png: decode and reject damaged files', () => {
+  const image = decodePng(png(3, 2, (x, y) => [x, y, 9]));
+  assert.deepEqual([image.width, image.height, ...image.data.subarray(20, 24)], [3, 2, 2, 1, 9, 255]);
+  assert.throws(() => decodePng(Buffer.from('not an image')), /not a PNG/);
+  assert.throws(() => decodePng(png(30, 30).subarray(0, 50)), /cut off/);
+});
+
+test('compare: noise passes, real changes do not', () => {
+  const base = png(500, 500);
+  const noise = png(500, 500, (x) => (x % 2 ? [210, 200, 200] : [200, 190, 200]));
+  const patch = png(500, 500, (x, y) => (x < 4 && y < 4 ? [0, 0, 0] : [200, 200, 200]));
+  assert.equal(compare(base, base).identical, true);
+  assert.equal(compare(base, noise).stale, false);
+  assert.equal(compare(base, noise, { threshold: 0 }).stale, true);
+  assert.deepEqual(compare(base, patch), { stale: true, identical: false, reason: '16 pixels changed' });
+  assert.equal(compare(base, patch, { tolerance: 0.001 }).stale, false);
+  assert.match(compare(base, png(500, 501)).reason, /size changed from 500x500 to 500x501/);
+  assert.match(compare(Buffer.from('broken'), base).reason, /cannot read the old image/);
+});
+
+test('paths: nothing outside the project', () => {
+  const root = join(temp, 'project');
+  mkdirSync(join(root, '.git'), { recursive: true });
+  mkdirSync(join(root, 'docs'));
+  writeFileSync(join(temp, 'secret.txt'), 'x');
+  assert.equal(projectRoot(join(root, 'docs', 'a.md'), temp), root);
+  assert.equal(insideRoot(root, join(root, 'docs'), '../a.png'), join(root, 'a.png'));
+  assert.throws(() => insideRoot(root, root, '../secret.txt'), /outside the project/);
+  assert.throws(() => insideRoot(root, root, join(temp, 'secret.txt')), /relative path/);
+  assert.throws(() => insideRoot(root, root, 'file:///etc/passwd'), /relative path/);
+  assert.throws(() => outputPath(root, root, 'package.json'), /\.png/);
+  // A junction needs no admin rights on Windows.
+  symlinkSync(temp, join(root, 'out'), 'junction');
+  assert.throws(() => outputPath(root, root, 'out/a.png'), /outside the project/);
+});
+
+test('browser: Windows paths and a clear message when there is none', () => {
+  const list = candidates('win32', { PROGRAMFILES: 'C:\\Program Files', LOCALAPPDATA: 'C:\\L' });
+  assert.equal(list[0], 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
+  assert.ok(list.includes('C:\\L\\Chromium\\Application\\chrome.exe'));
+  assert.throws(() => findBrowser('', [join(temp, 'no-chrome')]), /No Chrome, Edge or Chromium.*SHOTNOTE_BROWSER/);
+  assert.throws(() => findBrowser(join(temp, 'nope.exe')), /browser not found/);
+});
+
+test('terminal: colours, escaping, progress bars, UTF-16', () => {
+  const html = ansiToHtml('\x1b[32mok\x1b[0m <b>\r\n\x1b]0;title\x07\x1b[2K10%\r100%\n');
+  assert.match(html, /<span style="color:#6fd195">ok<\/span> &lt;b&gt;\n100%$/);
+  assert.match(ansiToHtml('\x1b[38;5;196;1mx'), /color:rgb\(255,0,0\);font-weight:700/);
+  assert.match(ansiToHtml('\x1b[48;2;1;2;3mx'), /background:rgb\(1,2,3\)/);
+  assert.equal(readText(Buffer.from('\ufeffçay', 'utf16le')), 'çay');
+  assert.equal(readText(Buffer.from('\ufeffçay', 'utf8')), 'çay');
+  assert.throws(() => ansiToHtml('a\n'.repeat(600) + 'b'), /limit is 500/);
+});

@@ -5,7 +5,7 @@ const NUMBERS = { width: [1280, 100, 4000], height: [800, 100, 4000], scale: [2,
 const STRINGS = ['url', 'term', 'selector', 'title'];
 const STEPS = ['wait', 'click', 'type'];
 const FLAGS = ['dark', 'full'];
-const TOKEN = /\s*([a-z]+)(?:=(?:"([^"]*)"|'([^']*)'|(\S+)))?(?=\s|$)/y;
+const TOKEN = /\s*([a-z]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s"']\S*)))?(?=\s|$)/y;
 
 export function parseOptions(text) {
   const src = text.trim();

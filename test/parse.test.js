@@ -36,6 +36,10 @@ test('recipe in a comment, a title and a data attribute', () => {
     [['a.html', 'img/a.png', 1], ['b.html', 'my shots/bé.png', 4], ['c.html', 'c d.png', 6]]);
 });
 
+test('a byte order mark does not hide the first recipe', () => {
+  assert.equal(findShots('\uFEFF<!-- shot url=a.html -->\n![A](a.png)').length, 1);
+});
+
 test('examples inside code are left alone', () => {
   const markdown = [
     '```md', '<!-- shot url=a.html -->', '![A](a.png)', '```',

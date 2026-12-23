@@ -8,6 +8,7 @@ import { deflateSync } from 'node:zlib';
 import { candidates, findBrowser } from '../src/browser.js';
 import { compare } from '../src/compare.js';
 import { insideRoot, outputPath, projectRoot } from '../src/paths.js';
+import { serve } from '../src/server.js';
 import { decodePng } from '../src/png.js';
 import { ansiToHtml, readText } from '../src/terminal.js';
 
@@ -68,6 +69,26 @@ test('paths: nothing outside the project', () => {
   // A junction needs no admin rights on Windows.
   symlinkSync(temp, join(root, 'out'), 'junction');
   assert.throws(() => outputPath(root, root, 'out/a.png'), /outside the project/);
+});
+
+test('server: pages yes, dot files and escapes no', async () => {
+  const root = join(temp, 'site');
+  mkdirSync(join(root, '.secrets'), { recursive: true });
+  writeFileSync(join(root, 'index.html'), 'hello');
+  writeFileSync(join(root, '.env'), 'KEY=1');
+  writeFileSync(join(root, '.secrets', 'k.txt'), 'k');
+  symlinkSync(join(root, '.secrets'), join(root, 'alias'), 'junction');
+  const server = await serve(root);
+  try {
+    const origin = new URL(server.urlFor(root, 'index.html')).origin;
+    assert.equal(await (await fetch(`${origin}/`)).text(), 'hello');
+    for (const path of ['.env', '.secrets/k.txt', 'alias/k.txt', '..%2fsecret.txt', 'none.html']) {
+      assert.equal((await fetch(`${origin}/${path}`)).status, 404, path);
+    }
+    assert.match(server.urlFor(root, 'index.html?tab=2#top'), /\/index\.html\?tab=2#top$/);
+  } finally {
+    server.close();
+  }
 });
 
 test('browser: Windows paths and a clear message when there is none', () => {

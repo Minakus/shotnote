@@ -14,7 +14,8 @@ const BETWEEN = /^(?:\s|<(?:p|div|a|h[1-6])\b[^>]*>|\[)*$/i;
 export function maskCode(markdown) {
   const blank = (text) => text.replace(/[^\r\n]/g, ' ');
   let fence = null;
-  const lines = markdown.split(/(?<=\n)/).map((line) => {
+  // Windows editors may start a file with a byte order mark.
+  const lines = markdown.replace(/^\uFEFF/, ' ').split(/(?<=\n)/).map((line) => {
     const mark = /^\s*(`{3,}|~{3,})(.*)/.exec(line);
     if (fence) {
       if (mark && mark[1].startsWith(fence) && !mark[2].trim()) fence = null;
@@ -88,7 +89,7 @@ export function findShots(markdown) {
     if (!image || claimed.has(image) || !BETWEEN.test(masked.slice(end, image.start))) {
       throw new Error(`line ${lineOf(comment.index)}: no image right below this shot comment`);
     }
-    const recipe = markdown.slice(comment.index, end).replace(/^ *<!--[ \t]*shot|-->$/g, '');
+    const recipe = markdown.slice(comment.index, end).replace(/^\s*<!--[ \t]*shot|-->$/g, '');
     add(recipe.replace(/\s+/g, ' '), image, comment.index, true);
   }
   for (const image of images) {

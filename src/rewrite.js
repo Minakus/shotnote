@@ -9,7 +9,8 @@ export const darkName = (light) => light.replace(/\.png$/i, '-dark.png');
 
 export function picture(shot, width, markdown) {
   const { image, fromComment } = shot;
-  const before = markdown.slice(markdown.lastIndexOf('\n', image.start - 1) + 1, image.start);
+  const before = markdown.slice(markdown.lastIndexOf('\n', image.start - 1) + 1, image.start)
+    .replace('\uFEFF', '');
   const after = markdown.slice(image.end).split('\n')[0].trim();
   // Inside a link or a line with other text, a multi-line block would break the Markdown.
   const inline = before.trim() !== '' || after !== '';

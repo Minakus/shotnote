@@ -15,8 +15,13 @@ export function maskCode(markdown) {
   const blank = (text) => text.replace(/[^\r\n]/g, ' ');
   let fence = null;
   // Windows editors may start a file with a byte order mark.
-  const lines = markdown.replace(/^\uFEFF/, ' ').split(/(?<=\n)/).map((line) => {
-    const mark = /^\s*(`{3,}|~{3,})(.*)/.exec(line);
+  const source = markdown.replace(/^\uFEFF/, ' ').split(/(?<=\n)/);
+  const closes = (from, open) => source.slice(from)
+    .some((line) => new RegExp(`^\\s*${open}${open[0]}*\\s*$`).test(line.trimEnd()));
+  const lines = source.map((line, i) => {
+    let mark = /^\s*(`{3,}|~{3,})(.*)/.exec(line);
+    // Four or more spaces: a fence in a list, or plain text in a code block. Require an end.
+    if (!fence && mark && /^ {4}/.test(line) && !closes(i + 1, mark[1])) mark = null;
     if (fence) {
       if (mark && mark[1].startsWith(fence) && !mark[2].trim()) fence = null;
       return blank(line);
@@ -34,9 +39,11 @@ export const decodeEntities = (text) =>
   text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
+const ATTRIBUTE = /\s([^\s"'=<>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+
 export function attr(tag, name) {
-  const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
-  return match ? decodeEntities(match[1] ?? match[2] ?? match[3]) : undefined;
+  const match = [...tag.matchAll(ATTRIBUTE)].find((m) => m[1].toLowerCase() === name);
+  return match ? decodeEntities(match[2] ?? match[3] ?? match[4] ?? '') : undefined;
 }
 
 const tagOf = (html, name) => new RegExp(`<${name}\\b${TAG_BODY}>`, 'i').exec(html)?.[0] ?? '';
@@ -52,12 +59,14 @@ function readImage(text, start) {
     const match = /^!\[((?:[^\]\\]|\\.)*)\]\(\s*(<[^>]*>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"([^"]*)"|'([^']*)'))?/.exec(text);
     const title = match[3] ?? match[4] ?? '';
     if (/^shot:/.test(title)) image.recipe = title.slice(5);
-    return { ...image, alt: match[1].replace(/\\(.)/g, '$1'), light: filePath(match[2]) };
+    const keep = image.recipe === null && title ? title : undefined;
+    return { ...image, title: keep, alt: match[1].replace(/\\(.)/g, '$1'), light: filePath(match[2]) };
   }
   const img = tagOf(text, 'img');
   const source = [...text.matchAll(new RegExp(`<source\\b${TAG_BODY}>`, 'gi'))]
     .find(([tag]) => /prefers-color-scheme:\s*dark/i.test(attr(tag, 'media') ?? ''));
   const srcset = source && attr(source[0], 'srcset');
+  if (/,|\s\d/.test(srcset?.trim() ?? '')) image.unsupported = 'give the dark <source> one file, not a list';
   return {
     ...image,
     recipe: attr(tagOf(text, 'picture'), 'data-shot') ?? attr(img, 'data-shot') ?? null,
@@ -74,8 +83,11 @@ export function findShots(markdown) {
   const lineOf = (index) => markdown.slice(0, index).split('\n').length;
   const shots = [];
   const claimed = new Set();
+  const paren = /!\[[^\]\n]*\]\([^()\n]*\s\(shot:/.exec(masked);
+  if (paren) throw new Error(`line ${lineOf(paren.index)}: write the shot title in quotes, not parentheses`);
   const add = (recipe, image, index, fromComment) => {
     const line = lineOf(index);
+    if (image.unsupported) throw new Error(`line ${line}: ${image.unsupported}`);
     try {
       shots.push({ ...parseOptions(recipe), image, line, fromComment });
     } catch (error) {

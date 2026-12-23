@@ -81,3 +81,33 @@ test('a recipe in the title moves to data-shot, inside a link stays on one line'
   assert.equal(again.selector, '.b');
   assert.equal(again.image.dark, 'a-dark.png');
 });
+
+test('quoted attribute text cannot pose as the image path', () => {
+  const [shot] = findShots(`<img alt="Example src='old.png'" src="new.png" data-shot="url=a.html">`);
+  assert.equal(shot.image.light, 'new.png');
+});
+
+test('a fence inside indented code does not hide later recipes', () => {
+  const markdown = 'x\n\n    ```\n\n<!-- shot url=a.html -->\n![A](a.png)';
+  assert.equal(findShots(markdown).length, 1);
+  assert.equal(findShots('- item\n\n    ```\n    ![A](a.png "shot: url=a.html")\n    ```').length, 0);
+});
+
+test('forms that cannot be handled are errors, not silence', () => {
+  assert.throws(() => findShots('![B](b.png (shot: url=b.html))'), /quotes/);
+  assert.throws(() => findShots('<!-- shot url=a.html -->\n<picture><source media="(prefers-color-scheme: dark)" '
+    + 'srcset="d.png 1x, d2.png 2x"><img src="a.png"></picture>'), /one file/);
+});
+
+test('adding dark mode keeps existing sources and attributes', () => {
+  const rewrite = (markdown) => {
+    const [shot] = findShots(markdown);
+    return splice(markdown, [{ ...shot.image, text: picture(shot, 300, markdown) }]);
+  };
+  const wide = '<source media="(min-width: 900px)" srcset="wide.png">';
+  const next = rewrite(`<!-- shot url=a.html dark -->\n<picture>\n  ${wide}\n  <img src="a.png" height="9">\n</picture>`);
+  assert.ok(next.includes(wide) && next.includes('height="9"') && next.includes('a-dark.png'));
+  assert.match(rewrite('<!-- shot url=a.html dark -->\n<img src="a.png" loading="lazy">'),
+    /<img width="300" src="a\.png" loading="lazy">/);
+  assert.match(rewrite('<!-- shot url=a.html dark -->\n![A](a.png "Tides")'), /title="Tides"/);
+});

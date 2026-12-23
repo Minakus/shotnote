@@ -101,6 +101,7 @@ shotnote parses the Markdown, starts your browser headless with a temporary prof
 - No login helpers, request mocking or annotations.
 - Pages with clocks, random data or endless animations drawn by script will look stale every time. Give them a fixed demo state.
 - Markdown only; no AsciiDoc or reStructuredText.
+- A recipe comment indented by four or more spaces counts as code and is ignored.
 
 ## Similar tools
 

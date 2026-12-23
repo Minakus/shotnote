@@ -38,6 +38,10 @@ function png(width, height, paint = () => [200, 200, 200]) {
 test('png: decode and reject damaged files', () => {
   const image = decodePng(png(3, 2, (x, y) => [x, y, 9]));
   assert.deepEqual([image.width, image.height, ...image.data.subarray(20, 24)], [3, 2, 2, 1, 9, 255]);
+  const keyed = png(1, 1, () => [255, 0, 0]);
+  const trns = Buffer.from([0, 0, 0, 6, ...Buffer.from('tRNS'), 0, 255, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const withKey = Buffer.concat([keyed.subarray(0, 33), trns, keyed.subarray(33)]);
+  assert.equal(decodePng(withKey).data[3], 0);
   assert.throws(() => decodePng(Buffer.from('not an image')), /not a PNG/);
   assert.throws(() => decodePng(png(30, 30).subarray(0, 50)), /cut off/);
 });
@@ -69,6 +73,8 @@ test('paths: nothing outside the project', () => {
   // A junction needs no admin rights on Windows.
   symlinkSync(temp, join(root, 'out'), 'junction');
   assert.throws(() => outputPath(root, root, 'out/a.png'), /outside the project/);
+  symlinkSync(join(temp, 'not there yet'), join(root, 'dangling.png'), 'junction');
+  assert.throws(() => outputPath(root, root, 'dangling.png'), /broken link/);
 });
 
 test('server: pages yes, dot files and escapes no', async () => {

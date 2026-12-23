@@ -63,6 +63,9 @@ export function decodePng(buffer) {
     const gray = type === 0 || type === 4;
     for (let c = 0; c < 3; c++) data[out + c] = rows[p + (gray ? 0 : c)];
     if (type === 4 || type === 6) data[out + 3] = rows[p + channels - 1];
+    // tRNS names one colour (16 bit per sample) that is fully transparent.
+    else if (chunks.tRNS && [...rows.subarray(p, p + channels)]
+      .every((value, c) => value === chunks.tRNS[c * 2 + 1])) data[out + 3] = 0;
   }
   return { width, height, data };
 }

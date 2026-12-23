@@ -1,6 +1,6 @@
 // Author: Minakus
 // A README must not be able to read or write files outside its own project.
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export function projectRoot(file, cwd = process.cwd()) {
@@ -20,6 +20,8 @@ export function isWithin(root, target) {
 // Resolve symlinks of the part that already exists.
 function real(path) {
   if (existsSync(path)) return realpathSync(path);
+  // Writing through a link whose target does not exist yet would create the file over there.
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${path} is a broken link`);
   const parent = dirname(path);
   return parent === path ? path : join(real(parent), basename(path));
 }

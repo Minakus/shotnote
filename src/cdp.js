@@ -1,12 +1,16 @@
 // Author: Minakus
 // The smallest DevTools protocol client that does the job, on Node's built-in WebSocket.
 
-export async function connect(url) {
+export async function connect(url, deadline = 30000) {
   const socket = new WebSocket(url);
+  let timer;
   await new Promise((done, fail) => {
+    const give = () => fail(new Error('cannot connect to the browser'));
+    timer = setTimeout(() => { socket.close(); give(); }, deadline);
     socket.onopen = done;
-    socket.onerror = () => fail(new Error('cannot connect to the browser'));
-  });
+    socket.onerror = give;
+    socket.onclose = give;
+  }).finally(() => clearTimeout(timer));
   let nextId = 0;
   const pending = new Map();
   const listeners = new Set();

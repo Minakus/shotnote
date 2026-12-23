@@ -1,0 +1,9 @@
+$ shotnote --check
+[33mstale [0m docs/card.png  [2m58620 pixels changed (README.md:1)[0m
+[33mstale [0m docs/card-dark.png  [2m58620 pixels changed (README.md:1)[0m
+2 stale
+
+$ shotnote
+[36mwrote [0m docs/card.png  [2m58620 pixels changed[0m
+[36mwrote [0m docs/card-dark.png  [2m58620 pixels changed[0m
+2 wrote

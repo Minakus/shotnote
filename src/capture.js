@@ -1,0 +1,77 @@
+// Author: Minakus
+// One screenshot = one fresh tab, so shots cannot affect each other.
+import * as page from './page-script.js';
+
+const MAX_PIXELS = 16384; // Chrome cannot paint larger images.
+
+export async function capture(cdp, shot, { url, html, scheme, timeout = 15000 }) {
+  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+  let listener;
+  try {
+    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+    const send = (method, params) => cdp.send(method, params, sessionId, timeout + 45000);
+    const run = async (fn, ...args) => {
+      const expression = `(${fn})(...${JSON.stringify(args)})`;
+      const { result, exceptionDetails } = await send('Runtime.evaluate',
+        { expression, awaitPromise: true, returnByValue: true });
+      if (exceptionDetails) {
+        const text = exceptionDetails.exception?.description ?? exceptionDetails.text;
+        throw new Error(text.split('\n')[0].replace(/^Error: /, ''));
+      }
+      return result.value;
+    };
+    await send('Emulation.setDeviceMetricsOverride',
+      { width: shot.width, height: shot.height, deviceScaleFactor: shot.scale, mobile: false });
+    await send('Emulation.setEmulatedMedia', { features: [
+      { name: 'prefers-color-scheme', value: scheme },
+      { name: 'prefers-reduced-motion', value: 'reduce' },
+    ] });
+    await send('Page.enable');
+    await send('Network.enable');
+    let status = 0;
+    let loaded;
+    const load = new Promise((done) => { loaded = done; });
+    listener = (message) => {
+      if (message.sessionId !== sessionId) return;
+      if (message.method === 'Page.loadEventFired') loaded();
+      if (message.method === 'Network.responseReceived' && message.params.type === 'Document'
+        && message.params.frameId === targetId) status = message.params.response.status;
+    };
+    cdp.listeners.add(listener);
+    if (html !== undefined) {
+      await send('Page.setDocumentContent', { frameId: targetId, html });
+      await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+    } else {
+      const { errorText } = await send('Page.navigate', { url });
+      if (errorText) throw new Error(`cannot open ${shot.url}: ${errorText}`);
+      let timer;
+      await Promise.race([load, new Promise((_, fail) => {
+        timer = setTimeout(() => fail(new Error(`${shot.url} did not finish loading`)), timeout);
+      })]).finally(() => clearTimeout(timer));
+      // A screenshot of an error page must never pass as a fresh picture.
+      if (status >= 400) throw new Error(`${shot.url} answered HTTP ${status}`);
+    }
+    await run(page.settle, timeout);
+    for (const step of shot.steps) {
+      if (step.ms !== undefined) await new Promise((done) => setTimeout(done, step.ms));
+      else await run(page.waitFor, step.selector, timeout);
+      if (step.kind === 'click') await run(page.click, step.selector);
+      if (step.kind === 'type') {
+        await run(page.focus, step.selector);
+        await send('Input.insertText', { text: step.text });
+      }
+    }
+    if (shot.selector) await run(page.waitFor, shot.selector, timeout);
+    await run(page.settle, timeout);
+    const clip = await run(page.measure, shot.selector ?? null, shot.full);
+    if (Math.max(clip.width, clip.height) * shot.scale > MAX_PIXELS) {
+      throw new Error(`the picture would be larger than ${MAX_PIXELS}px; lower scale or pick a selector`);
+    }
+    const { data } = await send('Page.captureScreenshot',
+      { format: 'png', captureBeyondViewport: true, clip: { ...clip, scale: 1 } });
+    return { png: Buffer.from(data, 'base64'), width: clip.width };
+  } finally {
+    cdp.listeners.delete(listener);
+    await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
+  }
+}

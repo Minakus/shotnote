@@ -1,0 +1,17 @@
+{
+  "name": "shotnote",
+  "version": "0.1.0",
+  "description": "Keep README screenshots up to date: the recipe sits next to the image, one command retakes them all, light and dark.",
+  "type": "module",
+  "bin": { "shotnote": "bin/shotnote.js" },
+  "files": ["bin", "src"],
+  "scripts": {
+    "test": "node --test",
+    "shots": "node bin/shotnote.js README.md",
+    "check": "node bin/shotnote.js --check README.md"
+  },
+  "engines": { "node": ">=22" },
+  "keywords": ["screenshot", "readme", "markdown", "documentation", "dark-mode", "ci", "cli"],
+  "author": "Minakus",
+  "license": "MIT"
+}

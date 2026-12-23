@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Author: Minakus. Sample page for shotnote; the tide times are made up. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Tidepool</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --accent: #0f6f7f;
+    --page: #dfe8ea;
+    --card: #fdfefe;
+    --ink: #10262d;
+    --mute: #54707a;
+    --rule: #cddadd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #08151a; --card: #0f232a; --ink: #e2eff1; --mute: #8fabb3; --rule: #23414a; }
+  }
+  body { margin: 0; padding: 32px; background: var(--page); color: var(--ink);
+    font: 15px/1.4 "Segoe UI", system-ui, sans-serif; }
+  .card { width: 360px; background: var(--card); border: 1px solid var(--rule); border-radius: 18px;
+    overflow: hidden; }
+  header { padding: 20px 22px 0; }
+  h1 { margin: 0; font: 400 26px/1.1 Georgia, "Times New Roman", serif; }
+  p { margin: 4px 0 0; color: var(--mute); }
+  svg { display: block; width: 100%; height: 110px; margin-top: 8px; }
+  .sea { fill: var(--accent); opacity: .16; }
+  .swell { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+  .now { fill: var(--card); stroke: var(--accent); stroke-width: 3; }
+  dl { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 18px; margin: 0; padding: 14px 22px; }
+  dt { font-weight: 600; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  dd.height { color: var(--mute); text-align: right; }
+  button { display: block; width: calc(100% - 44px); margin: 4px 22px 22px; padding: 12px; border: 0;
+    border-radius: 10px; background: var(--accent); color: #fff; font: 600 15px "Segoe UI", system-ui, sans-serif; }
+</style>
+<main class="card">
+  <header>
+    <h1>Gull Harbour</h1>
+    <p>Tides for Saturday</p>
+  </header>
+  <svg viewBox="0 0 360 110" preserveAspectRatio="none" aria-hidden="true">
+    <path class="sea" d="M0 70 C45 70 45 22 90 22 S135 92 180 92 S225 30 270 30 S315 84 360 84 V110 H0Z"/>
+    <path class="swell" d="M0 70 C45 70 45 22 90 22 S135 92 180 92 S225 30 270 30 S315 84 360 84"/>
+    <circle class="now" cx="135" cy="57" r="6"/>
+  </svg>
+  <dl>
+    <dt>High water</dt><dd>05:12</dd><dd class="height">4.1 m</dd>
+    <dt>Low water</dt><dd>11:27</dd><dd class="height">0.9 m</dd>
+    <dt>High water</dt><dd>17:40</dd><dd class="height">3.8 m</dd>
+  </dl>
+  <button>Remind me at high water</button>
+</main>
+</html>

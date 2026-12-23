@@ -5,3 +5,6 @@
 First version: recipes in Markdown comments, image titles or `data-shot`; element, window and full-page
 shots; click, type and wait steps; light/dark `<picture>` pairs; terminal images from text files;
 `--check` with a pixel tolerance.
+
+Markdown that is not UTF-8 or changed during a run is never written. Each shot starts with a clean
+browser context. Code blocks are skipped, unusable recipes are errors.

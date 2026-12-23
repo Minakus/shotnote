@@ -1,5 +1,5 @@
 // Author: Minakus
-// One screenshot = one fresh tab, so shots cannot affect each other.
+// One screenshot = one fresh browser context, so shots cannot affect each other.
 import * as page from './page-script.js';
 import { MAX_AREA } from './png.js';
 

@@ -76,7 +76,9 @@ If something in your toolchain strips HTML comments, keep the recipe on the imag
 <img src="docs/card.png" data-shot="url=./demo.html selector=.card" alt="Card">
 ```
 
-Recipes inside code blocks are ignored, so examples like the ones above stay examples.
+Recipes inside code (fenced or indented, also within quotes and lists) and inside HTML comments are ignored, so examples like the ones above stay examples.
+
+A recipe comment goes on its own line above its image, inside a list item too. One that shotnote cannot use, for example inside a quote or after other text, is an error with its line number, not a silent skip. So are two recipes that write the same picture.
 
 Command line: `--check`, `--dry-run`, `--only <part of an image path>`, `--timeout <ms>`, `--browser <path>` (or `SHOTNOTE_BROWSER`). `--help` lists everything.
 
@@ -86,13 +88,14 @@ A README from a stranger is input, so:
 
 - **No shell commands, ever.** This is deliberate. If a page needs a dev server, you start it, then point `url=` at it.
 - Local pages, text files and images must stay inside the project (the folder with `.git`). Images must be `.png`.
-- Local pages are served from a temporary server on `127.0.0.1`, not opened as `file://`, so they cannot read the rest of your disk. Dot files such as `.env` are not served.
+- Local pages are served from a temporary server on `127.0.0.1`, not opened as `file://`, so they cannot read the rest of your disk. Dot files and dot folders such as `.env` are neither served nor read by `term=`.
+- Your Markdown is only rewritten to add a light/dark `<picture>`. A file that is not UTF-8 is refused, and one that changed while shotnote was running is left alone.
 
 A recipe can still open any web address your machine can reach, and the page's scripts run in a headless browser with a fresh profile. Look at `--dry-run` before running recipes you did not write.
 
 ## How it works
 
-shotnote parses the Markdown, starts your browser headless with a temporary profile, and drives it over the DevTools protocol using Node's built-in WebSocket. Each shot gets a new tab: set the viewport and colour scheme, load, run the steps, wait for fonts and images, finish animations, capture. `--check` decodes both PNGs with `node:zlib` and compares pixels.
+shotnote parses the Markdown, starts your browser headless with a temporary profile, and drives it over the DevTools protocol using Node's built-in WebSocket. Each shot gets its own browser context, so cookies and `localStorage` never carry over: set the viewport and colour scheme, load, run the steps, wait for fonts and images, finish animations, capture. `--check` decodes both PNGs with `node:zlib` and compares pixels.
 
 ## Limits
 
@@ -101,7 +104,9 @@ shotnote parses the Markdown, starts your browser headless with a temporary prof
 - No login helpers, request mocking or annotations.
 - Pages with clocks, random data or endless animations drawn by script will look stale every time. Give them a fixed demo state.
 - Markdown only; no AsciiDoc or reStructuredText.
-- A recipe comment indented by four or more spaces counts as code and is ignored.
+- A page that opens `alert()`, `confirm()` or `prompt()` is an error; shotnote does not answer dialogs.
+- A picture can be at most 16384 px a side and 100 million pixels.
+- Code blocks are recognised with a small line scanner, not a full Markdown parser. Check `--dry-run` if your file nests quotes, lists and code in unusual ways.
 
 ## Similar tools
 

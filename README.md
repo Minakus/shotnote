@@ -49,7 +49,7 @@ node path/to/shotnote/bin/shotnote.js --check README.md
 
 Nothing is written. Exit code 1 means a picture no longer matches, 2 means a recipe failed (or none was found).
 
-A picture is stale when its size or any pixel changed, however slightly, so `ok` means that retaking it would change nothing. A browser normally draws the same page identically every time on one machine, so there is no noise to forgive.
+A picture is stale when its size or any pixel changed, however slightly, so `ok` means that retaking it would change nothing. There is no allowance for noise, because repeated captures of an unchanged page on one machine came out identical; [Limits](#limits) says how far that was measured.
 
 **Check on the same operating system that took the pictures.** Windows, macOS and Linux draw text differently, and no sensible tolerance covers that. A browser update can move pixels too; retake and commit when it does.
 
@@ -110,7 +110,7 @@ shotnote parses the Markdown, starts your browser headless with a temporary prof
 - `dark` uses `prefers-color-scheme`. A site with its own theme toggle needs two recipes with a `click=`.
 - No login helpers, request mocking or annotations.
 - Pages with clocks, random data or endless animations drawn by script will look stale every time. Give them a fixed demo state.
-- Edge 159 on Windows now and then returned a broken, tiled picture of a test page full of blurs and backdrop filters (6 of 252 captures; Chrome 159: none of 104). Look at new pictures before you commit them, or point `--browser` at Chrome.
+- A browser that rearranges its own window during a capture returns a broken picture, tiled or partly black. Edge 159 did, by opening its favourites bar about two seconds after it started. shotnote now starts the browser without sync, which keeps that bar closed, and makes the window larger than the picture, which covers other causes up to about 20 million pixels. Since then none of 551 repeated captures differed in Edge 159 and none of 495 in Chrome 159, all on one Windows PC; macOS and Linux were not measured. Still, look at new pictures before you commit them.
 - Markdown only; no AsciiDoc or reStructuredText.
 - A page that opens `alert()`, `confirm()` or `prompt()` is an error; shotnote does not answer dialogs.
 - A picture can be at most 16384 px a side and 100 million pixels.

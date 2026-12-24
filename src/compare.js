@@ -4,8 +4,8 @@ import { decodePng } from './png.js';
 
 // A pixel counts as changed when one channel moved by more than `threshold` (0-255).
 // The picture is stale when more than `tolerance` (a fraction) of the pixels changed.
-// Both are 0 unless the caller asks: a browser normally draws a page identically every time on one
-// machine, so there is no noise to forgive, and any allowance also hides a digit or a paler colour.
+// Both are 0 unless the caller asks: repeated captures on one machine come out identical, so there is
+// no noise to forgive, and any allowance also hides a digit or a paler colour.
 export function compare(oldPng, newPng, { threshold = 0, tolerance = 0 } = {}) {
   let before;
   try {

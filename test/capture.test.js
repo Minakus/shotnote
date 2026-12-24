@@ -54,16 +54,24 @@ test('a window laid out again during the capture does not change the picture', {
 });
 
 // Seen 1.6 to 3.6 s after the start, on a PC with a Microsoft account.
-test('Edge does not open its favourites bar', { skip: edge ? false : 'no Edge here', timeout: 60000 }, async () => {
+test('Edge does not open its favourites bar', { skip: edge ? false : 'no Edge here', timeout: 60000 }, async (t) => {
+  // A hang on a CI runner must say where: log each stage, and give each call less time than the test.
+  const started = Date.now();
+  const stage = (name) => t.diagnostic(`${name} after ${Date.now() - started} ms`);
   const { cdp, close } = await launch(edge);
+  const send = (method, params, sessionId) => cdp.send(method, params, sessionId, 15000);
   try {
-    const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
-    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-    const height = async () => (await cdp.send('Runtime.evaluate', { expression: 'innerHeight' }, sessionId)).result.value;
+    stage('launched');
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    const height = async () => (await send('Runtime.evaluate', { expression: 'innerHeight' }, sessionId)).result.value;
     const before = await height();
+    stage('measured');
     await new Promise((done) => setTimeout(done, 5000));
     assert.equal(await height(), before);
   } finally {
+    stage('closing');
     await close();
+    stage('closed');
   }
 });

@@ -40,11 +40,14 @@ export async function launch(path) {
   const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio',
     '--disable-sync', '--disable-background-networking', '--hide-scrollbars', '--disable-gpu',
-    '--force-color-profile=srgb', '--font-render-hinting=none', '--disable-lcd-text'];
+    '--force-color-profile=srgb', '--font-render-hinting=none', '--disable-lcd-text',
+    // A throwaway profile must not ask for the macOS Keychain or a Linux keyring: the prompt blocks the browser.
+    '--use-mock-keychain', '--password-store=basic'];
   // Chromium refuses to sandbox as root (containers).
   if (process.getuid?.() === 0 || process.env.SHOTNOTE_NO_SANDBOX) args.push('--no-sandbox');
   const child = spawn(path, [...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const exited = new Promise((done) => child.once('close', done));
+  // Not 'close': that also waits for helper processes that inherited stderr and outlive the browser.
+  const exited = new Promise((done) => child.once('exit', done));
   const remove = () => rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   try {
     const endpoint = await new Promise((done, fail) => {
@@ -67,12 +70,14 @@ export async function launch(path) {
         const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
         await exited;
         clearTimeout(timer);
+        child.stderr.destroy();
         // Windows may hold the profile for a moment; a leftover temp folder is not a failure.
         try { remove(); } catch (error) { console.warn(`could not delete ${profile}: ${error.code}`); }
       },
     };
   } catch (error) {
     child.kill();
+    child.stderr.destroy();
     try { remove(); } catch { console.warn(`could not delete ${profile}`); }
     throw error;
   }

@@ -116,7 +116,7 @@ test('terminal: colours, escaping, progress bars, UTF-16', () => {
   assert.match(ansiToHtml('\x1b[48;2;1;2;3mx'), /background:rgb\(1,2,3\)/);
   assert.equal(decode(Buffer.from('\ufeffçay', 'utf16le'), { utf16: true }), 'çay');
   assert.equal(decode(Buffer.from('\ufeffçay', 'utf8'), { utf16: true }), 'çay');
-  assert.throws(() => ansiToHtml('a\n'.repeat(600) + 'b'), /limit is 500/);
+  assert.throws(() => ansiToHtml('a\n'.repeat(800) + 'b'), /has 801 lines.*about 750 at scale=1/);
 });
 
 test('duplicates are seen through a link to a folder that has no picture yet', () => {

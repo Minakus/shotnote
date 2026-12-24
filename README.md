@@ -37,6 +37,8 @@ Save the output to a text file yourself, ANSI colours included, and point a reci
 <!-- shot term=./examples/check.txt title="release check" width=760 -->
 ![shotnote finding two stale pictures and retaking them](docs/terminal.png)
 
+A picture holds about 370 lines at the default `scale=2` and 750 at `scale=1`; a long line that wraps counts as several.
+
 Many programs drop colours when redirected. `FORCE_COLOR=1 my-tool > out.txt` often brings them back.
 
 ## Fail CI when a picture is out of date

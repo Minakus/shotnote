@@ -7,7 +7,7 @@ const THEMES = {
   dark: { bg: '#141c24', bar: '#1c2731', line: '#2d3b47', fg: '#d5dee6', mute: '#8696a4',
     ansi: ['#8696a4', '#ff7b82', '#6fd195', '#e8bc60', '#7fb0ff', '#d79be6', '#63d0dc', '#eef3f7'] },
 };
-const MAX_LINES = 500;
+const MAX_LINES = 750; // more never fit into a picture (MAX_PIXELS in capture.js), even at scale=1
 
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -45,7 +45,8 @@ function applyCodes(style, codes, theme) {
 export function ansiToHtml(text, theme = THEMES.dark) {
   const lines = text.replace(/\r\n/g, '\n').replace(/\n+$/, '').split('\n');
   if (lines.length > MAX_LINES) {
-    throw new Error(`terminal text has ${lines.length} lines, the limit is ${MAX_LINES}`);
+    throw new Error(`terminal text has ${lines.length} lines; a picture holds about ${MAX_LINES} at scale=1 `
+      + 'and 370 at scale=2, so shorten the text');
   }
   // A carriage return redraws the line (progress bars): keep what ends up on screen.
   const clean = lines.map((line) => line.replace(/\r+$/, '').split('\r').pop()).join('\n')

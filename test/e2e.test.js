@@ -117,6 +117,17 @@ describe('end to end', { skip, timeout: 120000 }, () => {
     }
   });
 
+  test('long terminal text: fits, or says what to do', async () => {
+    file('long.txt', 'line\n'.repeat(500));
+    file('most.txt', 'line\n'.repeat(750));
+    file('long.md', ['long.txt scale=1', 'long.txt', 'most.txt scale=1']
+      .map((recipe, i) => `<!-- shot term=${recipe} -->\n![](long${i}.png)\n`).join('\n'));
+    const { out } = await run(['long.md']);
+    assert.match(out, /wrote +long0\.png/);
+    assert.match(out, /error +long1\.png .*lower scale or shorten the text/);
+    assert.match(out, /wrote +long2\.png/);
+  });
+
   test('a local page cannot read files through file://', async () => {
     writeFileSync(join(base, 'private.html'), '<body style="background:#0f0">');
     const target = new URL(`file:///${join(base, 'private.html').replace(/\\/g, '/').replace(/^\//, '')}`);

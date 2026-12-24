@@ -79,10 +79,12 @@ export async function capture(cdp, shot, { url, html, scheme, timeout = 15000 })
     if (shot.selector) await run(page.waitFor, shot.selector, timeout);
     await run(page.settle, timeout);
     const clip = await run(page.measure, shot.selector ?? null, shot.full);
-    const [width, height] = [clip.width * shot.scale, clip.height * shot.scale];
-    if (Math.max(width, height) > MAX_PIXELS || width * height > MAX_AREA) {
-      throw new Error(`the picture would be larger than ${MAX_PIXELS}px a side or ${MAX_AREA / 1e6} `
-        + 'million pixels; lower scale or pick a selector');
+    const fits = (scale) => Math.max(clip.width, clip.height) * scale <= MAX_PIXELS
+      && clip.width * clip.height * scale ** 2 <= MAX_AREA;
+    if (!fits(shot.scale)) {
+      throw new Error(`the picture would be ${clip.width * shot.scale}x${clip.height * shot.scale}, larger than `
+        + `${MAX_PIXELS}px a side or ${MAX_AREA / 1e6} million pixels; ${fits(1) ? 'lower scale or ' : ''}`
+        + (shot.term ? 'shorten the text' : 'pick a smaller element with selector='));
     }
     const { data } = await send('Page.captureScreenshot',
       { format: 'png', captureBeyondViewport: true, clip: { ...clip, scale: 1 } });

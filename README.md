@@ -56,7 +56,7 @@ A picture is stale when its size or any pixel changed, however slightly, so `ok`
 If your pictures go through a lossy optimiser, or your CI machine draws edges a shade differently, you can loosen the check. Both options also hide real changes, and an `ok` that needed them says so:
 
 - `--threshold 8` ignores pixels whose colour channels moved by 8 of 255 or less, and with them a slightly paler button.
-- `--tolerance 0.01%` ignores that share of the picture. One changed digit in a default-size window can be as little as 0.001%.
+- `--tolerance 0.01%` ignores that share of the picture. One changed digit in a default-size window is only about 0.004%, so this hides it.
 
 ## Recipe reference
 

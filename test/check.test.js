@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { findBrowser } from '../src/browser.js';
+import { decodePng } from '../src/png.js';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 let skip = false;
@@ -58,5 +59,15 @@ describe('--check', { skip, timeout: 180000 }, () => {
     const retake = await run('--threshold', '32', '--tolerance', '0.002');
     for (const [name] of CHANGES) assert.match(retake.out, new RegExp(`wrote +${name}\\.png  [1-9]\\d* pixels changed`));
     assert.equal((await run('--check')).code, 0);
+  });
+
+  test('the example page fits a phone', async () => {
+    file('demo.html', demo);
+    file('phone.md', [320, 375].map((width) =>
+      `<!-- shot url=demo.html full width=${width} height=300 scale=1 -->\n![](p${width}.png)\n`).join('\n'));
+    assert.equal((await run('phone.md')).code, 0);
+    for (const width of [320, 375]) {
+      assert.equal(decodePng(readFileSync(join(dir, `p${width}.png`))).width, width);
+    }
   });
 });

@@ -49,15 +49,16 @@ test('png: decode and reject damaged files', () => {
   assert.throws(() => decodePng(png(30, 30).subarray(0, 50)), /cut off/);
 });
 
-test('compare: noise passes, real changes do not', () => {
+test('compare: any difference is stale unless the caller allows it', () => {
   const base = png(500, 500);
-  const noise = png(500, 500, (x) => (x % 2 ? [210, 200, 200] : [200, 190, 200]));
-  const patch = png(500, 500, (x, y) => (x < 4 && y < 4 ? [0, 0, 0] : [200, 200, 200]));
+  const faint = png(500, 500, (x) => (x % 2 ? [201, 200, 200] : [200, 199, 200]));
+  const dot = png(500, 500, (x, y) => (x === 7 && y === 7 ? [0, 0, 0] : [200, 200, 200]));
   assert.equal(compare(base, base).identical, true);
-  assert.equal(compare(base, noise).stale, false);
-  assert.equal(compare(base, noise, { threshold: 0 }).stale, true);
-  assert.deepEqual(compare(base, patch), { stale: true, identical: false, reason: '16 pixels changed' });
-  assert.equal(compare(base, patch, { tolerance: 0.001 }).stale, false);
+  assert.deepEqual(compare(base, faint), { stale: true, identical: false, reason: '250000 pixels changed' });
+  assert.deepEqual(compare(base, dot), { stale: true, identical: false, reason: '1 pixels changed' });
+  assert.equal(compare(base, faint, { threshold: 1 }).stale, false);
+  assert.equal(compare(base, dot, { threshold: 1 }).stale, true);
+  assert.equal(compare(base, dot, { tolerance: 0.001 }).stale, false);
   assert.match(compare(base, png(500, 501)).reason, /size changed from 500x500 to 500x501/);
   assert.match(compare(Buffer.from('broken'), base).reason, /cannot read the old image/);
 });

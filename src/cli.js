@@ -17,8 +17,8 @@ Options
   --check             write nothing; exit 1 if a picture is out of date
   --dry-run           list what would be captured, without a browser
   --only <text>       only images whose path contains <text>
-  --tolerance <n%>    changed pixels allowed by --check (default 0.002%)
-  --threshold <0-255> channel difference that counts as changed (default 32)
+  --tolerance <n%>    changed pixels allowed by --check (default 0)
+  --threshold <0-255> colour change --check ignores (default 0)
   --timeout <ms>      per page load and wait (default 15000)
   --browser <path>    Chrome, Edge or Chromium (or set SHOTNOTE_BROWSER)
   -h, --help          -v, --version

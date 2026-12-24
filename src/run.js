@@ -95,10 +95,11 @@ export async function runFile({ file, bytes, markdown, shots }, { cdp, check, ti
         const taken = await takeShot(shot, targets, { file, root, server, cdp, timeout });
         for (const { path, name, png, scheme } of taken) {
           const old = existsSync(path) ? await readFile(path) : null;
-          const diff = old && compare(old, png, { tolerance, threshold });
+          const diff = old && compare(old, png, check ? { tolerance, threshold } : {});
           if (check) {
             if (!old) report('stale', name, `missing (${where})`);
-            else report(diff.stale ? 'stale' : 'ok', name, diff.stale ? `${diff.reason} (${where})` : '');
+            else if (diff.stale) report('stale', name, `${diff.reason} (${where})`);
+            else report('ok', name, diff.identical ? '' : 'differs, but within --threshold and --tolerance');
           } else if (diff?.identical) {
             report('ok', name, 'unchanged');
           } else {

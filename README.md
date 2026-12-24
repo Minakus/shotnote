@@ -47,9 +47,14 @@ node path/to/shotnote/bin/shotnote.js --check README.md
 
 Nothing is written. Exit code 1 means a picture no longer matches, 2 means a recipe failed (or none was found).
 
-A pixel counts as changed when a colour channel moved by more than 32 of 255 (`--threshold`). A picture is stale when its size changed or more than 0.002% of its pixels did (`--tolerance`). Raising the tolerance also hides small real changes, such as one digit.
+A picture is stale when its size or any pixel changed, however slightly, so `ok` means that retaking it would change nothing. A browser normally draws the same page identically every time on one machine, so there is no noise to forgive.
 
 **Check on the same operating system that took the pictures.** Windows, macOS and Linux draw text differently, and no sensible tolerance covers that. A browser update can move pixels too; retake and commit when it does.
+
+If your pictures go through a lossy optimiser, or your CI machine draws edges a shade differently, you can loosen the check. Both options also hide real changes, and an `ok` that needed them says so:
+
+- `--threshold 8` ignores pixels whose colour channels moved by 8 of 255 or less, and with them a slightly paler button.
+- `--tolerance 0.01%` ignores that share of the picture. One changed digit in a default-size window can be as little as 0.001%.
 
 ## Recipe reference
 
@@ -103,6 +108,7 @@ shotnote parses the Markdown, starts your browser headless with a temporary prof
 - `dark` uses `prefers-color-scheme`. A site with its own theme toggle needs two recipes with a `click=`.
 - No login helpers, request mocking or annotations.
 - Pages with clocks, random data or endless animations drawn by script will look stale every time. Give them a fixed demo state.
+- Edge 159 on Windows now and then returned a broken, tiled picture of a test page full of blurs and backdrop filters (6 of 252 captures; Chrome 159: none of 104). Look at new pictures before you commit them, or point `--browser` at Chrome.
 - Markdown only; no AsciiDoc or reStructuredText.
 - A page that opens `alert()`, `confirm()` or `prompt()` is an error; shotnote does not answer dialogs.
 - A picture can be at most 16384 px a side and 100 million pixels.

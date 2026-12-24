@@ -36,9 +36,10 @@ export function findBrowser(explicit = process.env.SHOTNOTE_BROWSER, list = cand
 
 export async function launch(path) {
   const profile = mkdtempSync(join(tmpdir(), 'shotnote-'));
+  // Without --disable-sync Edge signs the new profile in, then shows its favourites bar during a capture.
   const args = ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio',
-    '--disable-background-networking', '--hide-scrollbars', '--disable-gpu',
+    '--disable-sync', '--disable-background-networking', '--hide-scrollbars', '--disable-gpu',
     '--force-color-profile=srgb', '--font-render-hinting=none', '--disable-lcd-text'];
   // Chromium refuses to sandbox as root (containers).
   if (process.getuid?.() === 0 || process.env.SHOTNOTE_NO_SANDBOX) args.push('--no-sandbox');

@@ -4,6 +4,7 @@ import * as page from './page-script.js';
 import { MAX_AREA } from './png.js';
 
 const MAX_PIXELS = 16384; // Chrome cannot paint larger images.
+const FRAME = 200; // more than the title bar, toolbar and any other bar of a window take
 
 export async function capture(cdp, shot, { url, html, scheme, timeout = 15000 }) {
   // Its own browser context: no cookies, storage or cache from another shot.
@@ -86,6 +87,11 @@ export async function capture(cdp, shot, { url, html, scheme, timeout = 15000 })
         + `${MAX_PIXELS}px a side or ${MAX_AREA / 1e6} million pixels; ${fits(1) ? 'lower scale or ' : ''}`
         + (shot.term ? 'shorten the text' : 'pick a smaller element with selector='));
     }
+    // The browser may lay its window out again while it draws, for example to show a bar. The page then shrinks
+    // to the window, and a page smaller than the picture is repeated as tiles. So make the window larger.
+    const { windowId } = await cdp.send('Browser.getWindowForTarget', { targetId });
+    await cdp.send('Browser.setWindowBounds', { windowId,
+      bounds: { width: clip.width * shot.scale + FRAME, height: clip.height * shot.scale + FRAME } });
     const { data } = await send('Page.captureScreenshot',
       { format: 'png', captureBeyondViewport: true, clip: { ...clip, scale: 1 } });
     if (dialog) throw new Error('dialog');

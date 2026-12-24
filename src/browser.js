@@ -54,7 +54,7 @@ export async function launch(path) {
       let log = '';
       const give = (why) => fail(new Error(`could not start ${path}: ${why}\n${log.slice(-800)}`));
       const timer = setTimeout(give, 30000, 'no DevTools address after 30 s');
-      child.on('error', (error) => give(error.message));
+      child.on('error', (error) => { clearTimeout(timer); give(error.message); });
       child.on('exit', (code) => {
         clearTimeout(timer);
         // Its last words may still be in the pipe. 'close' says they are all here, unless a helper holds the pipe.

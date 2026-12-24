@@ -1,7 +1,7 @@
 // Author: Minakus
 // Starting and closing a browser that misbehaves. A small Node program plays the browser, so this needs none.
 import assert from 'node:assert/strict';
-import childProcess from 'node:child_process';
+import childProcess, { spawnSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { test } from 'node:test';
 import { launch } from '../src/browser.js';
@@ -61,3 +61,12 @@ test('a browser that stops answering is ended, and the first error stays', () =>
       await close();
     }
   }, /^Error: Target\.createTarget: no answer after 200 ms$/)));
+
+// A folder cannot be started: 'error' comes and 'exit' never does. A timer left running would keep node alive.
+test('a browser that cannot be started does not keep the command waiting', () => {
+  const url = new URL('../src/browser.js', import.meta.url);
+  const code = `import(${JSON.stringify(String(url))}).then((m) => m.launch(process.cwd())).catch((e) => console.log(e.message))`;
+  const run = spawnSync(process.execPath, ['-e', code], { encoding: 'utf8', timeout: SOON });
+  assert.equal(run.error, undefined, 'node was still running');
+  assert.match(run.stdout, /could not start/);
+});

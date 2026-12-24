@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
@@ -91,6 +92,29 @@ describe('end to end', { skip, timeout: 120000 }, () => {
     assert.match(result.out, /outside the project/);
     assert.match(result.out, /relative path/);
     for (const name of ['m.png', 'n.png', 'o.png']) assert.equal(existsSync(join(dir, name)), false);
+  });
+
+  test('--timeout counts from the first request, whatever the server leaves hanging', async () => {
+    const server = createServer((request, response) => {
+      if (request.url === '/body') response.writeHead(200, { 'content-type': 'text/html' }).write('<p>half');
+      if (request.url === '/style') response.end('<!doctype html><link rel="stylesheet" href="/silent"><p>x');
+      if (request.url === '/frame') response.end('<!doctype html><iframe src="/silent"></iframe>');
+      if (request.url === '/moved') response.writeHead(302, { location: '/silent' }).end();
+    });
+    await new Promise((done) => server.listen(0, '127.0.0.1', done));
+    try {
+      const paths = ['silent', 'body', 'style', 'frame', 'moved'];
+      file('hang.md', paths.map((path) =>
+        `<!-- shot url=http://127.0.0.1:${server.address().port}/${path} -->\n![](${path}.png)\n`).join('\n'));
+      const start = Date.now();
+      const { code, out } = await run(['hang.md', '--timeout', '1000']);
+      assert.equal(code, 2);
+      for (const path of paths) assert.match(out, new RegExp(`${path}\\.png .*/${path} did not finish loading within 1000 ms`));
+      assert.ok(Date.now() - start < 25000, `took ${Date.now() - start} ms`);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
   });
 
   test('a local page cannot read files through file://', async () => {

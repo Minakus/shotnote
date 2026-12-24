@@ -85,7 +85,7 @@ Recipes inside code (fenced or indented, also within quotes and lists) and insid
 
 A recipe comment goes on its own line above its image, inside a list item too. One that shotnote cannot use, for example inside a quote or after other text, is an error with its line number, not a silent skip. So are two recipes that write the same picture.
 
-Command line: `--check`, `--dry-run`, `--only <part of an image path>`, `--timeout <ms>`, `--browser <path>` (or `SHOTNOTE_BROWSER`). `--help` lists everything.
+Command line: `--check`, `--dry-run`, `--only <part of an image path>`, `--timeout <ms>` (for each page load and each wait, default 15000), `--browser <path>` (or `SHOTNOTE_BROWSER`). `--help` lists everything.
 
 ## Safety
 

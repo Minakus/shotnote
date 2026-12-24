@@ -19,7 +19,7 @@ Options
   --only <text>       only images whose path contains <text>
   --tolerance <n%>    changed pixels allowed by --check (default 0)
   --threshold <0-255> colour change --check ignores (default 0)
-  --timeout <ms>      per page load and wait (default 15000)
+  --timeout <ms>      limit for each page load and each wait (default 15000)
   --browser <path>    Chrome, Edge or Chromium (or set SHOTNOTE_BROWSER)
   -h, --help          -v, --version
 

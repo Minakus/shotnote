@@ -52,11 +52,16 @@ export async function capture(cdp, shot, { url, html, scheme, timeout = 15000 })
       await send('Page.setDocumentContent', { frameId: targetId, html });
       await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
     } else {
-      const { errorText } = await send('Page.navigate', { url });
-      if (errorText) throw new Error(`cannot open ${shot.url}: ${errorText}`);
+      // Page.navigate itself only answers once the server does, so the clock starts before it.
+      const open = async () => {
+        const { errorText } = await send('Page.navigate', { url });
+        if (errorText) throw new Error(`cannot open ${shot.url}: ${errorText}`);
+        await load;
+      };
       let timer;
-      await Promise.race([load, new Promise((_, fail) => {
-        timer = setTimeout(() => fail(new Error(`${shot.url} did not finish loading`)), timeout);
+      await Promise.race([open(), new Promise((_, fail) => {
+        const late = new Error(`${shot.url} did not finish loading within ${timeout} ms`);
+        timer = setTimeout(fail, timeout, late);
       })]).finally(() => clearTimeout(timer));
       // A screenshot of an error page must never pass as a fresh picture.
       if (status >= 400) throw new Error(`${shot.url} answered HTTP ${status}`);

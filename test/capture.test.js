@@ -55,11 +55,13 @@ test('a window laid out again during the capture does not change the picture', {
 
 // Seen 1.6 to 3.6 s after the start, on a PC with a Microsoft account.
 test('Edge does not open its favourites bar', { skip: edge ? false : 'no Edge here', timeout: 60000 }, async (t) => {
-  // A hang on a CI runner must say where: log each stage, and give each call less time than the test.
+  // A hang on a CI runner must say where, so log each stage. The calls share 50 s: a run that passed on Ubuntu
+  // took 47 s, wherever they went, and close() needs up to 5 s of the 60.
   const started = Date.now();
   const stage = (name) => t.diagnostic(`${name} after ${Date.now() - started} ms`);
   const { cdp, close } = await launch(edge);
-  const send = (method, params, sessionId) => cdp.send(method, params, sessionId, 15000);
+  const send = (method, params, sessionId) =>
+    cdp.send(method, params, sessionId, Math.max(1, started + 50000 - Date.now()));
   try {
     stage('launched');
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });

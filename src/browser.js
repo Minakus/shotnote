@@ -55,7 +55,13 @@ export async function launch(path) {
       const give = (why) => fail(new Error(`could not start ${path}: ${why}\n${log.slice(-800)}`));
       const timer = setTimeout(give, 30000, 'no DevTools address after 30 s');
       child.on('error', (error) => give(error.message));
-      child.on('close', (code) => { clearTimeout(timer); give(`it exited with code ${code}`); });
+      child.on('exit', (code) => {
+        clearTimeout(timer);
+        // Its last words may still be in the pipe. 'close' says they are all here, unless a helper holds the pipe.
+        const report = () => give(`it exited with code ${code}`);
+        child.on('close', report);
+        setTimeout(report, 1000).unref();
+      });
       child.stderr.on('data', (chunk) => {
         log = (log + chunk).slice(-4000);
         const match = /DevTools listening on (ws:\/\/\S+)/.exec(log);
@@ -66,8 +72,9 @@ export async function launch(path) {
     return {
       cdp,
       async close() {
-        await cdp.send('Browser.close').catch(() => child.kill());
+        // A browser that hangs does not answer this either. Healthy ones were gone within 0.8 s.
         const timer = setTimeout(() => child.kill('SIGKILL'), 5000);
+        cdp.send('Browser.close').catch(() => child.kill());
         await exited;
         clearTimeout(timer);
         child.stderr.destroy();

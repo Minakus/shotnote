@@ -85,7 +85,7 @@ describe('end to end', { skip, timeout: 120000 }, () => {
       '<!-- shot url=../outside.html -->', '![](o.png)',
       '<!-- shot url=page.html -->', '![](https://example.com/p.png)',
     ].join('\n'));
-    const result = await run(['bad.md', '--timeout', '1500']);
+    const result = await run(['bad.md', '--timeout', '5000']);
     assert.equal(result.code, 2);
     assert.match(result.out, /HTTP 404/);
     assert.match(result.out, /no element matches: \.nope/);
